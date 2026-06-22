@@ -10,16 +10,28 @@ export class SpotifyError extends Error {
   }
 }
 
+/**
+ * The user's market (ISO country code). Spotify's catalog endpoints can return
+ * misleading 400 "Invalid limit" errors when no valid market is supplied, so we
+ * fetch it from /me right after login and attach it to every catalog request.
+ */
+let market: string | undefined
+
+export function setMarket(code: string | undefined) {
+  market = code
+}
+
+function marketParam(prefix: '?' | '&'): string {
+  return market ? `${prefix}market=${encodeURIComponent(market)}` : ''
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const token = await getAccessToken()
-  const res = await fetch(BASE + path, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      'Content-Type': 'application/json',
-      ...(init?.headers ?? {})
-    }
-  })
+  const headers: Record<string, string> = { Authorization: `Bearer ${token}` }
+  // Only send Content-Type when there's actually a JSON body (GETs must not).
+  if (init?.body) headers['Content-Type'] = 'application/json'
+
+  const res = await fetch(BASE + path, { ...init, headers: { ...headers, ...(init?.headers ?? {}) } })
   if (res.status === 204) return undefined as T
   if (!res.ok) {
     let detail = ''
@@ -28,27 +40,54 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       /* ignore */
     }
-    throw new SpotifyError(res.status, detail || `HTTP ${res.status}`)
+    throw new SpotifyError(res.status, `${detail || `HTTP ${res.status}`} (${init?.method ?? 'GET'} ${path.split('?')[0]})`)
   }
   return (await res.json()) as T
 }
 
 // ---- Reads ------------------------------------------------------------------
 
+export interface CurrentUser {
+  id: string
+  displayName: string
+  country?: string
+  /** "premium" | "free" | "open" — full playback requires "premium". */
+  product?: string
+}
+
+export async function getCurrentUser(): Promise<CurrentUser> {
+  const me = await request<{ id: string; display_name: string; country?: string; product?: string }>('/me')
+  return { id: me.id, displayName: me.display_name, country: me.country, product: me.product }
+}
+
 export async function searchArtists(query: string): Promise<Artist[]> {
   if (!query.trim()) return []
-  const data = await request<SpotifySearch>(`/search?type=artist&limit=16&q=${encodeURIComponent(query)}`)
+  // Development-mode apps are capped at limit=10 on /search since Feb 2026
+  // (https://developer.spotify.com/documentation/web-api/tutorials/february-2026-migration-guide).
+  // Higher values return 400 "Invalid limit".
+  const data = await request<SpotifySearch>(
+    `/search?type=artist&limit=10&q=${encodeURIComponent(query)}${marketParam('&')}`
+  )
   return data.artists.items.map(mapArtist)
 }
 
 export async function getArtistAlbums(artistId: string): Promise<Album[]> {
-  const data = await request<{ items: SpotifyAlbum[] }>(
-    `/artists/${artistId}/albums?include_groups=album,single&limit=50`
-  )
+  // Development-mode apps cap `limit` at 10 (Feb 2026), so page through with
+  // offset instead of asking for 50 at once.
+  const PAGE = 10
+  const MAX = 60
+  const items: SpotifyAlbum[] = []
+  for (let offset = 0; offset < MAX; offset += PAGE) {
+    const page = await request<{ items: SpotifyAlbum[]; next: string | null }>(
+      `/artists/${artistId}/albums?include_groups=album,single&limit=${PAGE}&offset=${offset}${marketParam('&')}`
+    )
+    items.push(...page.items)
+    if (!page.next || page.items.length < PAGE) break
+  }
   // Spotify returns per-market duplicates; keep one per title.
   const seen = new Set<string>()
   const out: Album[] = []
-  for (const a of data.items) {
+  for (const a of items) {
     const key = a.name.toLowerCase()
     if (seen.has(key)) continue
     seen.add(key)
@@ -58,9 +97,24 @@ export async function getArtistAlbums(artistId: string): Promise<Album[]> {
 }
 
 export async function getAlbum(albumId: string): Promise<Album> {
-  const a = await request<SpotifyAlbum>(`/albums/${albumId}`)
+  const a = await request<SpotifyAlbum>(`/albums/${albumId}${marketParam('?')}`)
   const album = mapAlbumSummary(a)
-  album.tracks = (a.tracks?.items ?? []).map(mapTrack)
+  const tracks = (a.tracks?.items ?? []).map(mapTrack)
+
+  // Dev mode caps the inline track list (10); page through for the rest.
+  if (a.tracks?.next) {
+    const PAGE = 10
+    const total = a.tracks.total ?? album.totalTracks
+    for (let offset = tracks.length; offset < total; offset += PAGE) {
+      const page = await request<{ items: SpotifyTrack[]; next: string | null }>(
+        `/albums/${albumId}/tracks?limit=${PAGE}&offset=${offset}${marketParam('&')}`
+      )
+      tracks.push(...page.items.map(mapTrack))
+      if (!page.next || page.items.length < PAGE) break
+    }
+  }
+
+  album.tracks = tracks
   return album
 }
 
@@ -142,7 +196,7 @@ interface SpotifyAlbum {
   total_tracks?: number
   images?: SpotifyImage[]
   artists?: { name: string }[]
-  tracks?: { items: SpotifyTrack[] }
+  tracks?: { items: SpotifyTrack[]; total?: number; next?: string | null }
 }
 interface SpotifySearch {
   artists: { items: SpotifyArtist[] }

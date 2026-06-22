@@ -12,7 +12,7 @@
  *
  * หมายเหตุ: PKCE ไม่ต้องใช้ Client Secret จึงปลอดภัยที่จะวางใน frontend
  */
-export const CLIENT_ID = 'YOUR_SPOTIFY_CLIENT_ID'
+export const CLIENT_ID: string = '209f5ae8fb624180b3cbe2f60c316dc3'
 
 /** ต้องตรงกับ Redirect URI ที่ลงทะเบียนใน Dashboard เป๊ะ ๆ (รวมท้าย /) */
 export const REDIRECT_URI = `${window.location.origin}/`

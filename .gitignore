@@ -4,10 +4,3 @@ dist-ssr
 *.local
 .DS_Store
 .vite
-
-# Audio source files can be large — keep them out of git unless you want them versioned.
-# Remove the next line if you DO want to commit the music files.
-public/music/**/*.mp3
-public/music/**/*.m4a
-public/music/**/*.ogg
-public/music/**/*.wav

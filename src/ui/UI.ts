@@ -4,7 +4,7 @@ import type { PlayerState } from '../spotify/player'
 /**
  * All DOM. Views: setup (missing client id), login, browse (artist search),
  * albums (an artist's albums), album detail (track list), plus the persistent
- * now-playing bar. Talks to main.ts only through `on*` callbacks + `show*/set*`.
+ * now-playing bar. Talks to main.ts only through the on-callbacks and show/set methods.
  */
 export class UI {
   onLogin: () => void = () => {}
@@ -144,7 +144,9 @@ export class UI {
             <h1>${esc(artist.name)}</h1>
           </div>
         </div>
-        <div class="grid">${albums.map(albumCard).join('') || '<p class="muted-note">ไม่พบอัลบั้ม</p>'}</div>
+        <div class="albums-stage">${
+          albums.map(floatCard).join('') || '<p class="muted-note">ไม่พบอัลบั้ม</p>'
+        }</div>
       </div>`
     this.view.querySelector('#back')!.addEventListener('click', () => this.onSearch(''))
     this.view.querySelectorAll<HTMLElement>('[data-album]').forEach((el) => {
@@ -152,6 +154,7 @@ export class UI {
         const a = albums.find((x) => x.id === el.dataset.album)
         if (a) this.onSelectAlbum(a)
       })
+      attachTilt(el)
     })
   }
 
@@ -273,13 +276,44 @@ function artistCard(a: Artist): string {
     </button>`
 }
 
-function albumCard(a: Album): string {
+/** A floating, tilt-on-hover 3D album card (used on the artist page). */
+function floatCard(a: Album, i: number): string {
+  // Stagger the float so the grid doesn't bob in unison.
+  const dur = (4.4 + (i % 4) * 0.5).toFixed(2)
+  const delay = ((i % 7) * 0.28).toFixed(2)
   return `
-    <button class="album-card" data-album="${a.id}" style="--accent:${esc(a.accent)}">
-      <span class="card-cover">${imgOrFallback(a.cover, a.title, a.accent)}</span>
-      <span class="card-title">${esc(a.title)}</span>
-      <span class="card-sub">${a.year ? a.year + ' · ' : ''}${a.totalTracks} เพลง</span>
+    <button class="float-card" data-album="${a.id}" style="--accent:${esc(a.accent)};--dur:${dur}s;--delay:${delay}s">
+      <span class="float-card-inner">
+        <span class="float-cover">${imgOrFallback(a.cover, a.title, a.accent)}</span>
+        <span class="float-glare" aria-hidden="true"></span>
+        <span class="float-meta">
+          <span class="card-title">${esc(a.title)}</span>
+          <span class="card-sub">${a.year ? a.year + ' · ' : ''}${a.totalTracks} เพลง</span>
+        </span>
+      </span>
+      <span class="float-shadow" aria-hidden="true"></span>
     </button>`
+}
+
+/** Tilts a float-card's inner toward the pointer for a parallax/3D feel. */
+function attachTilt(card: HTMLElement) {
+  const inner = card.querySelector<HTMLElement>('.float-card-inner')
+  if (!inner) return
+  card.addEventListener('pointermove', (e) => {
+    const r = card.getBoundingClientRect()
+    const px = (e.clientX - r.left) / r.width
+    const py = (e.clientY - r.top) / r.height
+    inner.style.setProperty('--rx', `${(0.5 - py) * 16}deg`)
+    inner.style.setProperty('--ry', `${(px - 0.5) * 18}deg`)
+    inner.style.setProperty('--gx', `${px * 100}%`)
+    inner.style.setProperty('--gy', `${py * 100}%`)
+    card.classList.add('tilting')
+  })
+  card.addEventListener('pointerleave', () => {
+    inner.style.setProperty('--rx', '0deg')
+    inner.style.setProperty('--ry', '0deg')
+    card.classList.remove('tilting')
+  })
 }
 
 function imgOrFallback(url: string | undefined, alt: string, accent = '#7c5cff'): string {

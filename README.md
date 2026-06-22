@@ -1,60 +1,69 @@
 # SARAN · Album Visualizer
 
-เว็บแนวเดียวกับ [spotify-visualiser](https://github.com/J0SUKE/spotify-visualiser) แต่เป็น **อัลบั้มของศิลปินที่เราเลือกเอง (เช่น Saran)** และ **กดฟังเพลงได้จริง** จากไฟล์ที่โฮสต์เอง พร้อม visualizer 3 มิติที่ขยับตามเสียงเพลงจริง
+เว็บแนวเดียวกับ [spotify-visualiser](https://github.com/J0SUKE/spotify-visualiser) — ล็อกอิน Spotify → ค้นหาศิลปิน (เริ่มที่ Saran) → เลือกอัลบั้มจริง → **กดฟังเพลงเต็ม** พร้อม visualizer 3 มิติ
 
-เลือกอัลบั้ม → คลิกเพลง → ฟัง + ดูภาพ react ตามเสียง
+> ดึงอัลบั้ม/เพลงจาก Spotify โดยตรง ไม่ต้องอัปโหลดไฟล์เอง
 
 ## เทคโนโลยี
 
-- **Vite + TypeScript** — โครงโปรเจกต์ (เหมือนเว็บต้นฉบับ)
-- **Three.js** — กราฟิก 3D (ปกอัลบั้มลอย + แถบสเปกตรัมรอบวง + อนุภาค)
-- **Web Audio API** — `AnalyserNode` อ่านคลื่นความถี่เสียงสด ๆ ไปขับภาพ
-- ไม่มี backend, ไม่ต้องล็อกอิน, ไม่พึ่ง Spotify
+- **Vite + TypeScript** — โครงโปรเจกต์
+- **Spotify OAuth (PKCE)** — ล็อกอินฝั่ง browser ล้วน ไม่ต้องมี backend/secret
+- **Spotify Web API** — ค้นหาศิลปิน, ดึงอัลบั้ม, ดึงรายชื่อเพลง, สั่งเล่น
+- **Spotify Web Playback SDK** — เล่นเพลงเต็มในเบราว์เซอร์ (ต้อง Premium)
+- **Three.js** — กราฟิก 3D (ปกอัลบั้มลอย + แถบสเปกตรัม + อนุภาค)
 
-## รันโปรเจกต์
+## ⚠️ ข้อจำกัดสำคัญของ visualizer
+
+Spotify **ไม่เปิดให้อ่านข้อมูลเสียงดิบ** (เพลงเข้ารหัส DRM/EME) และ **ปิด Audio Analysis/Features API สำหรับ app ใหม่** ตั้งแต่ พ.ย. 2024 → visualizer จึง **ขยับแบบ generative + sync กับสถานะการเล่น** (เล่น/หยุด, ตำแหน่งเพลง, สีตามอัลบั้ม) ไม่ได้เด้งตามคลื่นเสียงจริงรายบีต
+ถ้าต้องการให้เด้งตามเสียงจริง ต้องโฮสต์ไฟล์เพลงเองแล้วใช้ Web Audio API (เป็นอีกแนวทางหนึ่ง)
+
+## ตั้งค่า 1 ครั้ง (จำเป็น)
+
+1. ไปที่ [developer.spotify.com/dashboard](https://developer.spotify.com/dashboard) → **Create app** (ฟรี)
+2. ใส่ **Redirect URI** ให้ตรงเป๊ะ:
+   - dev: `http://127.0.0.1:5173/`  ← ต้องเป็น `127.0.0.1` ไม่ใช่ `localhost`
+   - prod: `https://your-site.vercel.app/`
+3. เลือกใช้ **Web Playback SDK** + **Web API** แล้ว Save
+4. ก็อป **Client ID** มาวางใน [`src/config.ts`](src/config.ts) ที่ตัวแปร `CLIENT_ID`
+
+> ยังไม่ใส่ Client ID ก็เปิดเว็บได้ — จะขึ้นหน้าแนะนำวิธีตั้งค่าให้
+
+## รัน
 
 ```bash
 npm install
-npm run dev
+npm run dev          # เปิด http://127.0.0.1:5173 อัตโนมัติ
 ```
 
-เปิดเบราว์เซอร์ตามลิงก์ที่ขึ้น (ปกติ http://localhost:5173)
-
-build สำหรับ deploy (เช่นขึ้น Vercel/Netlify):
+build สำหรับ deploy:
 
 ```bash
-npm run build      # ออกไฟล์ที่ dist/
-npm run preview    # ลองดู build จริง
+npm run build        # ออกที่ dist/
+npm run preview
 ```
 
-## เพิ่มเพลงจริง
-
-ใส่ไฟล์ `.mp3` + `cover.jpg` ใน `public/music/<album-id>/` แล้วแก้รายการที่
-[`src/data/albums.ts`](src/data/albums.ts) — รายละเอียดเต็มอยู่ใน
-[`public/music/README.md`](public/music/README.md)
-
-> ก่อนใส่ไฟล์ กดเพลงไหนก็จะเล่น **เสียงเดโม** ที่สังเคราะห์ในเบราว์เซอร์ ให้เห็น visualizer ทำงานได้ทันที (หรือกดปุ่ม “เล่นเสียงเดโม” มุมขวาบน)
+> เวลา deploy จริง อย่าลืมเพิ่ม Redirect URI ของโดเมน production ใน Dashboard ด้วย
 
 ## โครงสร้างโค้ด
 
 ```
 src/
-├── main.ts                  เชื่อมทุกส่วน + render loop
-├── types.ts                 Album / Track
-├── data/albums.ts           ⭐ แก้ที่นี่เพื่อเพิ่มศิลปิน/อัลบั้ม/เพลง
-├── audio/AudioEngine.ts     Web Audio: เล่นไฟล์ + analyser + เสียงเดโม
-├── visual/Visualizer.ts     Three.js scene ที่ react ตามเสียง
-├── ui/UI.ts                 หน้าเลือกอัลบั้ม + รายชื่อเพลง + แถบ now-playing
+├── main.ts                   เชื่อมทุกส่วน + render loop + จัดการ state
+├── config.ts                 ⭐ ใส่ CLIENT_ID + ตั้งค่าต่าง ๆ
+├── types.ts                  Artist / Album / Track / AudioBands
+├── spotify/
+│   ├── auth.ts               OAuth PKCE (login, callback, refresh, logout)
+│   ├── api.ts                Web API (search artists, albums, tracks, play)
+│   └── player.ts             Web Playback SDK wrapper
+├── visual/
+│   ├── Visualizer.ts         Three.js scene
+│   └── GenerativeAudio.ts    สังเคราะห์ "สเปกตรัม" ขับ visualizer
+├── ui/UI.ts                  ทุกหน้าจอ + แถบ now-playing
 └── style.css
 ```
 
-## ปรับแต่งต่อได้
+## หมายเหตุ
 
-- เปลี่ยนสีธีมต่ออัลบั้มที่ฟิลด์ `accent` ใน `albums.ts`
-- ปรับรูปทรง/เอฟเฟกต์ visualizer ใน `Visualizer.ts` (จำนวนแถบ, อนุภาค, การ map ความถี่)
-- เพิ่มฟีเจอร์ เช่น shuffle, ค้นหา, เนื้อเพลง ได้ใน `UI.ts`
-
-## ⚠️ ลิขสิทธิ์เพลง
-
-โฮสต์เฉพาะเพลงที่คุณเป็นเจ้าของหรือได้รับอนุญาต ดู `public/music/README.md`
-# Spotify-card-play
+- ต้องเป็นบัญชี **Spotify Premium** เท่านั้นจึงเล่นเพลงเต็มผ่าน Web Playback SDK ได้
+- เพลงต้องมีให้เล่นในประเทศของบัญชี (market) ไม่งั้นจะเล่นไม่ได้
+- เปลี่ยนศิลปินเริ่มต้นได้ที่ `DEFAULT_QUERY` ใน `src/config.ts`
