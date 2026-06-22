@@ -1,0 +1,20 @@
+{
+  "name": "saran-album-visualizer",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "3D music/album visualizer (Vite + Three.js + Web Audio). Pick an album, click a track, watch it react.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.169.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.169.0",
+    "typescript": "^5.6.2",
+    "vite": "^5.4.8"
+  }
+}

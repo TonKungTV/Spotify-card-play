@@ -1,0 +1,425 @@
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&display=swap');
+
+:root {
+  --bg-0: #06060c;
+  --bg-1: #0d0b1e;
+  --text: #f2f1f8;
+  --muted: #a7a4c4;
+  --panel: rgba(20, 18, 38, 0.55);
+  --panel-line: rgba(255, 255, 255, 0.09);
+  --accent: #7c5cff;
+  font-family: 'Space Grotesk', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+}
+
+body {
+  color: var(--text);
+  background:
+    radial-gradient(1100px 700px at 80% -10%, rgba(124, 92, 255, 0.22), transparent 60%),
+    radial-gradient(900px 600px at 0% 110%, rgba(43, 179, 255, 0.16), transparent 55%),
+    linear-gradient(160deg, var(--bg-1), var(--bg-0));
+  background-attachment: fixed;
+  overflow-x: hidden;
+}
+
+/* The Three.js canvas sits behind all UI */
+#scene {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 0;
+  pointer-events: none;
+}
+
+#app {
+  position: relative;
+  z-index: 1;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ---- Top bar ---- */
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 1.1rem clamp(1rem, 4vw, 3rem);
+}
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.brand .sub {
+  color: var(--muted);
+  font-weight: 400;
+}
+.logo {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, #7c5cff, #2bb3ff, #ff5ca8, #7c5cff);
+  box-shadow: 0 0 18px rgba(124, 92, 255, 0.7);
+}
+.ghost-btn {
+  background: transparent;
+  color: var(--muted);
+  border: 1px solid var(--panel-line);
+  border-radius: 999px;
+  padding: 0.5rem 1rem;
+  font: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+  transition: color 0.2s, border-color 0.2s, background 0.2s;
+}
+.ghost-btn:hover {
+  color: var(--text);
+  border-color: rgba(255, 255, 255, 0.3);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+/* ---- Main view ---- */
+#view {
+  flex: 1;
+  padding: 1rem clamp(1rem, 4vw, 3rem) 8rem;
+}
+
+.page-title {
+  font-size: clamp(1.6rem, 4vw, 2.4rem);
+  font-weight: 600;
+  margin: 0.5rem 0 1.8rem;
+}
+
+/* ---- Home grid ---- */
+.artist-row {
+  margin-bottom: 2.6rem;
+}
+.artist-name {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: var(--muted);
+  margin: 0 0 1rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+  gap: 1.2rem;
+}
+.album-card {
+  --accent: #7c5cff;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--panel-line);
+  border-radius: 16px;
+  padding: 0.7rem;
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  backdrop-filter: blur(14px);
+  transition: transform 0.18s ease, border-color 0.18s, box-shadow 0.25s;
+}
+.album-card:hover {
+  transform: translateY(-4px);
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 16px 40px -16px color-mix(in srgb, var(--accent) 70%, transparent);
+}
+.card-cover {
+  display: block;
+  aspect-ratio: 1;
+  border-radius: 11px;
+  overflow: hidden;
+  margin-bottom: 0.6rem;
+}
+.card-title {
+  font-weight: 600;
+  line-height: 1.2;
+}
+.card-sub {
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+/* Cover images + missing-image placeholder */
+.cover {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.cover.missing {
+  background: linear-gradient(150deg, var(--accent), #0a0a14);
+}
+.cover.missing::after {
+  content: '♪';
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  font-size: 2rem;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+/* ---- Album detail ---- */
+.album-view {
+  --accent: #7c5cff;
+  max-width: 900px;
+  margin: 0 auto;
+}
+.back {
+  background: transparent;
+  border: none;
+  color: var(--muted);
+  font: inherit;
+  cursor: pointer;
+  padding: 0.4rem 0;
+  margin-bottom: 1.2rem;
+}
+.back:hover {
+  color: var(--text);
+}
+.album-head {
+  display: flex;
+  gap: 1.6rem;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 2rem;
+}
+.cover-wrap {
+  width: 200px;
+  height: 200px;
+  border-radius: 18px;
+  overflow: hidden;
+  flex-shrink: 0;
+  box-shadow: 0 24px 60px -20px color-mix(in srgb, var(--accent) 75%, transparent);
+}
+.album-meta {
+  flex: 1;
+  min-width: 220px;
+}
+.eyebrow {
+  color: var(--muted);
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+}
+.album-meta h1 {
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  margin: 0.3rem 0 0.4rem;
+  line-height: 1.05;
+}
+.album-meta .count {
+  color: var(--muted);
+  margin: 0 0 1.2rem;
+}
+.play-all {
+  background: var(--accent);
+  color: #0a0a14;
+  border: none;
+  border-radius: 999px;
+  padding: 0.7rem 1.4rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.15s, filter 0.2s;
+}
+.play-all:hover {
+  transform: scale(1.04);
+  filter: brightness(1.08);
+}
+
+.tracklist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.track {
+  display: grid;
+  grid-template-columns: 28px 1fr auto;
+  align-items: center;
+  gap: 0.9rem;
+  padding: 0.75rem 0.9rem;
+  border-radius: 12px;
+  cursor: pointer;
+  transition: background 0.15s;
+}
+.track:hover {
+  background: rgba(255, 255, 255, 0.05);
+}
+.track .num {
+  color: var(--muted);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.track .t-icon {
+  color: var(--muted);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.track:hover .t-icon {
+  opacity: 1;
+}
+.track.active {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+.track.active .num,
+.track.active .t-title {
+  color: var(--accent);
+  font-weight: 600;
+}
+.track.active .num {
+  display: none;
+}
+.track.active::before {
+  content: '♪';
+  grid-column: 1;
+  text-align: center;
+  color: var(--accent);
+}
+.track.playing::before {
+  animation: pulse 1s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% { opacity: 0.5; }
+  50% { opacity: 1; }
+}
+
+/* ---- Now-playing bar ---- */
+.nowbar {
+  --accent: #7c5cff;
+  position: fixed;
+  left: 50%;
+  bottom: 1.1rem;
+  transform: translateX(-50%);
+  z-index: 5;
+  width: min(720px, calc(100vw - 2rem));
+  display: grid;
+  grid-template-columns: 48px 1fr auto 2fr;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.7rem 1rem;
+  background: rgba(16, 14, 32, 0.72);
+  border: 1px solid var(--panel-line);
+  border-radius: 16px;
+  backdrop-filter: blur(20px);
+  box-shadow: 0 20px 50px -20px rgba(0, 0, 0, 0.8);
+}
+.nowbar.hidden,
+.toast.hidden {
+  display: none;
+}
+.np-cover {
+  width: 48px;
+  height: 48px;
+  border-radius: 9px;
+  overflow: hidden;
+}
+.np-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.np-info strong {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.np-info span {
+  font-size: 0.8rem;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.np-toggle {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: none;
+  background: var(--accent);
+  color: #0a0a14;
+  font-size: 0.9rem;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  transition: transform 0.15s;
+}
+.np-toggle:hover {
+  transform: scale(1.08);
+}
+.np-progress {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+}
+.np-track {
+  flex: 1;
+  height: 6px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.12);
+  cursor: pointer;
+  overflow: hidden;
+}
+.np-fill {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--accent);
+  transition: width 0.15s linear;
+}
+.np-time {
+  font-size: 0.72rem;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---- Toast ---- */
+.toast {
+  position: fixed;
+  bottom: 6rem;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  max-width: min(560px, calc(100vw - 2rem));
+  background: rgba(16, 14, 32, 0.92);
+  border: 1px solid var(--panel-line);
+  border-radius: 12px;
+  padding: 0.8rem 1.1rem;
+  font-size: 0.85rem;
+  color: var(--text);
+  backdrop-filter: blur(16px);
+  animation: rise 0.25s ease;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translate(-50%, 10px); }
+  to { opacity: 1; transform: translate(-50%, 0); }
+}
+
+@media (max-width: 560px) {
+  .nowbar {
+    grid-template-columns: 44px 1fr auto;
+  }
+  .np-progress {
+    display: none;
+  }
+}
